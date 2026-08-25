@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
 import { fetchOrderById } from '../../services/orders';
+import { getProductPrice } from '../../utils/price';
 
 export default function OrderDetailsScreen() {
     const router = useRouter();
@@ -95,7 +96,7 @@ export default function OrderDetailsScreen() {
                             <View style={styles.itemInfo}>
                                 <Text style={styles.itemName}>{item.name}</Text>
                                 <Text style={styles.itemQty}>x{item.qty}</Text>
-                                <Text style={styles.itemPrice}>₦ {item.price.toLocaleString()}</Text>
+                                <Text style={styles.itemPrice}>₦ {getProductPrice(item).toLocaleString()}</Text>
                             </View>
                         </View>
                     ))}

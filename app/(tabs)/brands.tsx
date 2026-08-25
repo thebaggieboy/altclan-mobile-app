@@ -14,6 +14,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { BrandCardSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { fetchBrands } from '../../services/brands';
 
@@ -48,8 +49,17 @@ export default function BrandsScreen() {
     };
 
     const getBrandImage = (brand: any): string | null => {
-        const url = brand.image || brand.logo || brand.profile?.avatar || '';
-        if (!url) return null;
+        if (!brand) return null;
+        const url =
+            brand.logo ||
+            brand.brand_logo ||
+            brand.avatar ||
+            brand.image ||
+            brand.profile?.logo ||
+            brand.profile?.avatar ||
+            brand.profile?.brand_logo ||
+            '';
+        if (!url || typeof url !== 'string') return null;
         return url.replace('http://', 'https://');
     };
 
@@ -102,9 +112,16 @@ export default function BrandsScreen() {
 
     if (loading) {
         return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
-            </View>
+            <SafeAreaView style={styles.container}>
+                <View style={styles.header}>
+                    <Text style={styles.headerTitle}>BRANDS</Text>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: SPACING.m, paddingTop: SPACING.s }}>
+                    {Array.from({ length: 6 }).map((_, i) => (
+                        <BrandCardSkeleton key={i} style={{ width: CARD_WIDTH }} />
+                    ))}
+                </View>
+            </SafeAreaView>
         );
     }
 

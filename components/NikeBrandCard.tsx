@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import {
+    Image,
     ImageBackground,
     StyleSheet,
     Text,
@@ -12,15 +13,18 @@ import { COLORS, SPACING } from '../constants/theme';
 interface NikeBrandCardProps {
     name: string;
     image: string;
+    logo?: string;
     type?: string;
     onPress: () => void;
 }
 
-export default function NikeBrandCard({ name, image, type, onPress }: NikeBrandCardProps) {
+export default function NikeBrandCard({ name, image, logo, type, onPress }: NikeBrandCardProps) {
     const getImageUrl = (url: string) => {
         if (!url) return 'https://via.placeholder.com/400x300';
         return url.replace('http://', 'https://');
     };
+
+    const logoUrl = logo ? logo.replace('http://', 'https://') : null;
 
     return (
         <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={styles.container}>
@@ -29,8 +33,15 @@ export default function NikeBrandCard({ name, image, type, onPress }: NikeBrandC
                 style={styles.imageBackground}
                 imageStyle={styles.imageStyle}
             >
+                {/* Brand Logo Badge in Top Corner */}
+                {logoUrl && (
+                    <View style={styles.logoBadgeContainer}>
+                        <Image source={{ uri: logoUrl }} style={styles.logoBadge} />
+                    </View>
+                )}
+
                 <LinearGradient
-                    colors={['transparent', 'rgba(0,0,0,0.8)']}
+                    colors={['transparent', 'rgba(0,0,0,0.85)']}
                     style={styles.gradient}
                 >
                     <View style={styles.content}>
@@ -63,6 +74,20 @@ const styles = StyleSheet.create({
     },
     imageStyle: {
         borderRadius: 12,
+    },
+    logoBadgeContainer: {
+        position: 'absolute',
+        top: SPACING.m,
+        right: SPACING.m,
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        padding: 4,
+        borderRadius: 20,
+        zIndex: 10,
+    },
+    logoBadge: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
     },
     gradient: {
         position: 'absolute',

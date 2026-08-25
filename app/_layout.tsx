@@ -15,7 +15,7 @@ SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { loading, user } = useAuth();
+  const { isInitializing, user } = useAuth();
   const [showPreloader, setShowPreloader] = useState(true);
   const loaded = true; // Placeholder for font loading if we add custom fonts later
 
@@ -25,14 +25,7 @@ function RootLayoutNav() {
     }
   }, [loaded]);
 
-  useEffect(() => {
-    if (!loading) {
-      // Optional: Redirect based on auth state if needed globally, 
-      // but typically handled in specific screens or groups
-    }
-  }, [loading, user]);
-
-  if (!loaded || loading) {
+  if (!loaded || isInitializing) {
     return null;
   }
 

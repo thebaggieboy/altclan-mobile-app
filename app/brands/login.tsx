@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { FONT_SIZES, SPACING } from '../../constants/theme';
@@ -11,6 +11,7 @@ export default function BrandLoginScreen() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { loginAsBrand } = useAuth();
+    const router = useRouter();
 
     const handleLogin = async () => {
         if (!email || !password) {
@@ -22,10 +23,10 @@ export default function BrandLoginScreen() {
             setLoading(true);
             setError(null);
             await loginAsBrand({ email, password });
-            // Navigation handled in AuthContext
         } catch (err: any) {
             console.error('Brand login failed', err);
-            setError(err.response?.data?.non_field_errors?.[0] || 'Invalid credentials');
+            const msg = err?.response?.data?.detail || err?.response?.data?.non_field_errors?.[0] || err?.message || 'Invalid credentials';
+            setError(msg);
         } finally {
             setLoading(false);
         }
@@ -83,7 +84,7 @@ export default function BrandLoginScreen() {
                     )}
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => { }}>
+                <TouchableOpacity onPress={() => router.push('/brands/signup')}>
                     <Text style={styles.link}>
                         Don't have a brand account?{' '}
                         <Text style={styles.linkBold}>Register here</Text>

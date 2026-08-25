@@ -11,9 +11,12 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { ProfileSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { brandsApi } from '../../services/api';
+import { fetchOrders } from '../../services/orders';
+import { isBrandProductMatch } from '../../utils/brand';
 
 export default function ProfileScreen() {
     const { user, userType, token, logout, loading: authLoading } = useAuth();
@@ -22,8 +25,12 @@ export default function ProfileScreen() {
     const [loadingStats, setLoadingStats] = useState(false);
 
     useEffect(() => {
-        if (user && userType === 'brand') {
-            loadBrandStats();
+        if (user) {
+            if (userType === 'brand') {
+                loadBrandStats();
+            } else {
+                loadCustomerStats();
+            }
         }
     }, [user, userType]);
 
@@ -32,14 +39,23 @@ export default function ProfileScreen() {
             setLoadingStats(true);
             const res = await brandsApi.get('/merchandises/');
             const allProducts = res.data || [];
-            const brandName = user?.brand_name || user?.username || '';
-            const myProducts = allProducts.filter((p: any) =>
-                (p.brand_name || '').toLowerCase() === brandName.toLowerCase() ||
-                p.user === user?.id
-            );
+            const myProducts = allProducts.filter((p: any) => isBrandProductMatch(p, user));
             setStats(prev => ({ ...prev, products: myProducts.length }));
         } catch (e) {
             console.error('Failed to load brand stats', e);
+        } finally {
+            setLoadingStats(false);
+        }
+    };
+
+    const loadCustomerStats = async () => {
+        try {
+            setLoadingStats(true);
+            const userOrders = await fetchOrders();
+            const list = userOrders || [];
+            setStats(prev => ({ ...prev, orders: list.length }));
+        } catch (e) {
+            console.error('Failed to load customer stats', e);
         } finally {
             setLoadingStats(false);
         }
@@ -79,9 +95,9 @@ export default function ProfileScreen() {
 
     if (authLoading) {
         return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
-            </View>
+            <SafeAreaView style={styles.container}>
+                <ProfileSkeleton />
+            </SafeAreaView>
         );
     }
 

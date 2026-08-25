@@ -49,3 +49,31 @@ export const deleteProduct = async (id: string | number) => {
         throw error;
     }
 };
+
+export const fetchProductReviews = async (productId: string | number) => {
+    try {
+        const response = await brandsApi.get('/reviews/');
+        const allReviews = response.data || [];
+        const pId = parseInt(String(productId), 10);
+        return allReviews.filter((r: any) => r.merchandise_id === pId || String(r.merchandise_id) === String(productId));
+    } catch (error) {
+        console.error(`Error fetching reviews for product ${productId}:`, error);
+        return [];
+    }
+};
+
+export const createProductReview = async (reviewData: {
+    merchandise_id: number;
+    merchandise_name?: string;
+    individual_rating: number;
+    review: string;
+    email?: string;
+}) => {
+    try {
+        const response = await brandsApi.post('/reviews/', reviewData);
+        return response.data;
+    } catch (error) {
+        console.error('Error submitting review:', error);
+        throw error;
+    }
+};

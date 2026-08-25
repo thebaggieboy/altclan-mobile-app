@@ -18,9 +18,11 @@ import {
     View,
 } from 'react-native';
 import ProductCard from '../../components/ProductCard';
+import { DetailSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { brandsApi } from '../../services/api';
 import { fetchBrandById } from '../../services/brands';
+import { isBrandProductMatch } from '../../utils/brand';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -37,16 +39,10 @@ const fetchBrandDetails = async (id: string) => {
 
 const fetchBrandProducts = async (brandId: string, brandData: any) => {
     try {
-        const response = await brandsApi.get(`/merchandises/`);
+        const response = await brandsApi.get('/merchandises/');
         const all = response.data || [];
-        const brandName = brandData?.brand_name || brandData?.username || brandData?.email || '';
-        return all.filter((product: any) => {
-            const productBrand = product.brand_name || product.brand || '';
-            return (
-                productBrand.toLowerCase() === brandName.toLowerCase() ||
-                product.user === parseInt(brandId)
-            );
-        });
+        const matchTarget = { id: brandId, ...brandData };
+        return all.filter((product: any) => isBrandProductMatch(product, matchTarget));
     } catch (e) { return []; }
 };
 
@@ -188,11 +184,7 @@ export default function BrandDetailScreen() {
     });
 
     if (loading) {
-        return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={COLORS.text} />
-            </View>
-        );
+        return <DetailSkeleton />;
     }
 
     if (!brand) {

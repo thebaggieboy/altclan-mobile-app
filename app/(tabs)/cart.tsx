@@ -13,6 +13,7 @@ import {
 import { COLORS, SPACING } from '../../constants/theme';
 import { useCart } from '../../context/CartContext';
 import { fetchProducts } from '../../services/products';
+import { getProductPrice } from '../../utils/price';
 
 export default function CartScreen() {
     const { items, cartTotal, removeFromCart, updateQuantity } = useCart();
@@ -65,7 +66,7 @@ export default function CartScreen() {
                         {item.size && (
                             <Text style={styles.itemSize}>Size: {item.size}</Text>
                         )}
-                        <Text style={styles.itemPrice}>₦{Number(item.price).toLocaleString()}</Text>
+                        <Text style={styles.itemPrice}>₦{getProductPrice(item).toLocaleString()}</Text>
                     </View>
 
                     <View style={styles.quantityContainer}>
@@ -123,7 +124,7 @@ export default function CartScreen() {
                                                         </View>
                                                     )}
                                                     <Text style={styles.suggestionName} numberOfLines={1}>{item.merchandise_name || item.name}</Text>
-                                                    <Text style={styles.suggestionPrice}>₦ {Number(item.price).toLocaleString()}</Text>
+                                                    <Text style={styles.suggestionPrice}>₦ {getProductPrice(item).toLocaleString()}</Text>
                                                 </TouchableOpacity>
                                             );
                                         }}

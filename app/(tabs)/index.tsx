@@ -18,11 +18,13 @@ import {
   View
 } from 'react-native';
 import ProductCard from '../../components/ProductCard';
+import { Skeleton, ProductCardSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { brandsApi } from '../../services/api';
 import { fetchBrands } from '../../services/brands';
 import { getUnreadCount } from '../../services/notifications';
 import { fetchProducts } from '../../services/products';
+import { getProductPrice } from '../../utils/price';
 
 const { width } = Dimensions.get('window');
 
@@ -99,8 +101,18 @@ export default function HomeScreen() {
   };
 
   const getBrandImage = (brand: any) => {
-    const url = brand.image || brand.logo || brand.profile?.avatar || brand.display_image || '';
-    if (!url) return null;
+    if (!brand) return null;
+    const url =
+      brand.logo ||
+      brand.brand_logo ||
+      brand.avatar ||
+      brand.image ||
+      brand.profile?.logo ||
+      brand.profile?.avatar ||
+      brand.profile?.brand_logo ||
+      brand.display_image ||
+      '';
+    if (!url || typeof url !== 'string') return null;
     return url.replace('http://', 'https://');
   };
 
@@ -123,7 +135,7 @@ export default function HomeScreen() {
   // Staff Picks — products with highest price (premium picks)
   const staffPicks = [...products]
     .filter(p => getImageUrl(p))
-    .sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0))
+    .sort((a, b) => getProductPrice(b) - getProductPrice(a))
     .slice(0, 6);
 
   const heroProduct = products.find(p => getImageUrl(p));
@@ -133,9 +145,24 @@ export default function HomeScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-      </View>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.logo}>ALTCLAN</Text>
+        </View>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: SPACING.m, paddingTop: SPACING.s }}>
+          <Skeleton height={240} borderRadius={16} style={{ marginBottom: SPACING.l }} />
+          <Skeleton width="40%" height={20} borderRadius={6} style={{ marginBottom: SPACING.m }} />
+          <View style={{ flexDirection: 'row', gap: 14, marginBottom: SPACING.l }}>
+            <ProductCardSkeleton style={{ width: 160 }} />
+            <ProductCardSkeleton style={{ width: 160 }} />
+          </View>
+          <Skeleton width="45%" height={20} borderRadius={6} style={{ marginBottom: SPACING.m }} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <ProductCardSkeleton style={{ width: '48%' }} />
+            <ProductCardSkeleton style={{ width: '48%' }} />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -249,13 +276,12 @@ export default function HomeScreen() {
                     {/* Brand image */}
                     <View style={styles.mvbImageContainer}>
                       {getBrandImage(item) ? (
-                        <Image source={{ uri: getBrandImage(item)! }} style={styles.mvbImage} resizeMode="cover" />
+                        <Image source={{ uri: getBrandImage(item)! }} style={styles.mvbImage} resizeMode="contain" />
                       ) : (
                         <View style={[styles.mvbImage, styles.mvbImageFallback]}>
-                          <Text style={styles.mvbInitial}>{(item.brand_name || 'B')[0].toUpperCase()}</Text>
+                          <Text style={styles.mvbInitial}>{(item.brand_name || item.name || item.username || 'B')[0].toUpperCase()}</Text>
                         </View>
                       )}
-                      <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.mvbGradient} />
                     </View>
                     {/* Brand info */}
                     <View style={styles.mvbInfo}>
@@ -371,7 +397,7 @@ export default function HomeScreen() {
                     <Text style={styles.staffCardName} numberOfLines={2}>
                       {staffPicks[0].merchandise_name || staffPicks[0].name}
                     </Text>
-                    <Text style={styles.staffCardPrice}>₦{Number(staffPicks[0].price).toLocaleString()}</Text>
+                    <Text style={styles.staffCardPrice}>₦{getProductPrice(staffPicks[0]).toLocaleString()}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
 
@@ -389,7 +415,7 @@ export default function HomeScreen() {
                         <Text style={styles.staffSmallName} numberOfLines={1}>
                           {item.merchandise_name || item.name}
                         </Text>
-                        <Text style={styles.staffSmallPrice}>₦{Number(item.price).toLocaleString()}</Text>
+                        <Text style={styles.staffSmallPrice}>₦{getProductPrice(item).toLocaleString()}</Text>
                       </LinearGradient>
                     </TouchableOpacity>
                   ))}
@@ -413,7 +439,7 @@ export default function HomeScreen() {
                       <View style={styles.staffBottomInfo}>
                         <Text style={styles.staffBottomLabel}>{item.brand_name || ''}</Text>
                         <Text style={styles.staffBottomName} numberOfLines={1}>{item.merchandise_name || item.name}</Text>
-                        <Text style={styles.staffBottomPrice}>₦{Number(item.price).toLocaleString()}</Text>
+                        <Text style={styles.staffBottomPrice}>₦{getProductPrice(item).toLocaleString()}</Text>
                       </View>
                     </TouchableOpacity>
                   )}

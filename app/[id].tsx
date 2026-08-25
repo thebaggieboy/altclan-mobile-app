@@ -4,21 +4,28 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
     Animated,
     Dimensions,
     FlatList,
     Image,
+    Modal,
     Platform,
     StatusBar,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from 'react-native';
 import ProductCard from '../components/ProductCard';
+import { DetailSkeleton } from '../components/SkeletonLoader';
 import { SPACING } from '../constants/theme';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { fetchProductById, fetchProducts } from '../services/products';
+import { fetchBrands } from '../services/brands';
+import { createProductReview, fetchProductById, fetchProductReviews, fetchProducts } from '../services/products';
+import { getProductPrice } from '../utils/price';
 
 const { width, height } = Dimensions.get('window');
 const IMAGE_HEIGHT = height * 0.55;
@@ -28,6 +35,7 @@ export default function ProductDetailScreen() {
     const router = useRouter();
     const { addToCart } = useCart();
 
+    const { user } = useAuth();
     const [product, setProduct] = useState<any>(null);
     const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -35,6 +43,17 @@ export default function ProductDetailScreen() {
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [isWishlisted, setIsWishlisted] = useState(false);
     const [addedToCart, setAddedToCart] = useState(false);
+    const [quantity, setQuantity] = useState(1);
+
+    const [brandLogo, setBrandLogo] = useState<string | null>(null);
+
+    // ── Live Reviews state ──
+    const [reviews, setReviews] = useState<any[]>([]);
+    const [showReviewModal, setShowReviewModal] = useState(false);
+    const [newRating, setNewRating] = useState(5);
+    const [newReviewerName, setNewReviewerName] = useState('');
+    const [newReviewComment, setNewReviewComment] = useState('');
+    const [submittingReview, setSubmittingReview] = useState(false);
 
     // ── Animation values ──
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -56,14 +75,39 @@ export default function ProductDetailScreen() {
             const data = await fetchProductById(productId);
             setProduct(data);
 
-            if (data.available_sizes?.length > 0) {
+            // Check if product directly carries brand logo
+            const directLogo = data?.brand_logo || data?.logo || data?.brand?.logo || data?.avatar || null;
+            if (directLogo) {
+                setBrandLogo(String(directLogo).replace('http://', 'https://'));
+            }
+
+            // Fetch all brands to match brand logo if not directly present
+            try {
+                const allBrands = await fetchBrands();
+                const bMatch = (allBrands || []).find((b: any) =>
+                    b.id === data?.user ||
+                    (b.brand_name || b.username || '').toLowerCase() === (data?.brand_name || '').toLowerCase()
+                );
+                if (bMatch) {
+                    const lUrl = bMatch.logo || bMatch.brand_logo || bMatch.avatar || bMatch.image || bMatch.profile?.logo || bMatch.profile?.avatar || null;
+                    if (lUrl) setBrandLogo(String(lUrl).replace('http://', 'https://'));
+                }
+            } catch (err) {
+                console.log('Error fetching brand logo', err);
+            }
+
+            // Fetch live API reviews
+            const apiReviews = await fetchProductReviews(productId);
+            setReviews(apiReviews || []);
+
+            if (data?.available_sizes?.length > 0) {
                 setSelectedSize(data.available_sizes[0]);
                 data.available_sizes.forEach((s: string) => {
                     if (!sizeAnimations[s]) sizeAnimations[s] = new Animated.Value(s === data.available_sizes[0] ? 1 : 0);
                 });
             }
 
-            if (data.brand_name) {
+            if (data?.brand_name) {
                 const allProducts = await fetchProducts();
                 const related = allProducts
                     .filter((p: any) => p.brand_name === data.brand_name && p.id !== data.id)
@@ -83,13 +127,10 @@ export default function ProductDetailScreen() {
 
     const runEntranceAnimation = () => {
         Animated.parallel([
-            // Content slides up
             Animated.spring(contentSlide, { toValue: 0, tension: 45, friction: 10, useNativeDriver: true }),
             Animated.timing(contentOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
-            // Bottom bar slides up
             Animated.spring(bottomBarSlide, { toValue: 0, tension: 50, friction: 12, useNativeDriver: true, delay: 200 }),
         ]).start(() => {
-            // Stagger related cards
             const stagger = relatedCardAnims.map((anim) =>
                 Animated.timing(anim, { toValue: 1, duration: 300, useNativeDriver: true })
             );
@@ -98,7 +139,6 @@ export default function ProductDetailScreen() {
     };
 
     const handleSizeSelect = (size: string) => {
-        // Animate previous selection out, new one in
         if (selectedSize && sizeAnimations[selectedSize]) {
             Animated.timing(sizeAnimations[selectedSize], { toValue: 0, duration: 200, useNativeDriver: true }).start();
         }
@@ -117,7 +157,6 @@ export default function ProductDetailScreen() {
 
     const handleAddToCart = () => {
         if (!product) return;
-        // Button press animation
         Animated.sequence([
             Animated.spring(cartBtnScale, { toValue: 0.92, tension: 200, friction: 10, useNativeDriver: true }),
             Animated.spring(cartBtnScale, { toValue: 1, tension: 80, friction: 6, useNativeDriver: true }),
@@ -126,16 +165,55 @@ export default function ProductDetailScreen() {
         addToCart({
             id: product.id,
             name: product.merchandise_name || product.name,
-            price: product.price,
-            quantity: 1,
+            price: getProductPrice(product),
+            quantity: quantity,
             image: product.display_image || product.images?.[0],
             size: selectedSize,
             brand: product.brand_name,
         });
 
         setAddedToCart(true);
-        setTimeout(() => setAddedToCart(false), 2000);
+        setTimeout(() => setAddedToCart(false), 2500);
     };
+
+    const handleAddReview = async () => {
+        if (!newReviewComment.trim()) {
+            Alert.alert('Missing Review', 'Please enter your review comment.');
+            return;
+        }
+
+        try {
+            setSubmittingReview(true);
+            const reviewPayload = {
+                merchandise_id: parseInt(String(product.id), 10),
+                merchandise_name: product.merchandise_name || product.name || '',
+                individual_rating: newRating,
+                review: newReviewComment.trim(),
+                email: newReviewerName.trim() || user?.email || 'customer@altclan.com',
+            };
+
+            const created = await createProductReview(reviewPayload);
+
+            setReviews(prev => [created, ...prev]);
+            setNewReviewComment('');
+            setNewReviewerName('');
+            setNewRating(5);
+            setShowReviewModal(false);
+            Alert.alert('Review Published!', 'Thank you! Your review has been submitted successfully.');
+        } catch (err: any) {
+            console.error('Failed to submit review', err);
+            const msg = err?.response?.data?.individual_rating || err?.response?.data?.detail || err?.message || 'Failed to submit review';
+            Alert.alert('Submission Error', Array.isArray(msg) ? msg.join('. ') : String(msg));
+        } finally {
+            setSubmittingReview(false);
+        }
+    };
+
+    const getReviewRating = (r: any) => Number(r.individual_rating || r.rating || 5);
+
+    const averageRating = reviews.length > 0
+        ? (reviews.reduce((acc, r) => acc + getReviewRating(r), 0) / reviews.length).toFixed(1)
+        : '5.0';
 
     const getImageUrl = (url: string): string => {
         if (!url) return '';
@@ -157,11 +235,7 @@ export default function ProductDetailScreen() {
     });
 
     if (loading) {
-        return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color="#000" />
-            </View>
-        );
+        return <DetailSkeleton />;
     }
 
     if (!product) {
@@ -299,12 +373,17 @@ export default function ProductDetailScreen() {
                         <TouchableOpacity
                             style={styles.brandPill}
                             onPress={() => {
-                                // Navigate to brand page if we can find the brand id
                                 if (product.user) router.push(`/brands/${product.user}`);
                             }}
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="storefront-outline" size={14} color="#666" />
+                            {brandLogo ? (
+                                <Image source={{ uri: brandLogo }} style={styles.brandPillAvatar} resizeMode="contain" />
+                            ) : (
+                                <View style={styles.brandPillAvatarFallback}>
+                                    <Text style={styles.brandPillInitial}>{(brandName || 'B')[0].toUpperCase()}</Text>
+                                </View>
+                            )}
                             <Text style={styles.brandPillText}>{brandName}</Text>
                             <Ionicons name="chevron-forward" size={14} color="#aaa" />
                         </TouchableOpacity>
@@ -313,8 +392,8 @@ export default function ProductDetailScreen() {
                     {/* Product name + price */}
                     <Text style={styles.productName}>{productName}</Text>
                     <View style={styles.priceRow}>
-                        <Text style={styles.price}>₦{Number(product.price).toLocaleString()}</Text>
-                        {product.original_price && product.original_price > product.price && (
+                        <Text style={styles.price}>₦{getProductPrice(product).toLocaleString()}</Text>
+                        {product.original_price && product.original_price > getProductPrice(product) && (
                             <Text style={styles.originalPrice}>
                                 ₦{Number(product.original_price).toLocaleString()}
                             </Text>
@@ -371,6 +450,27 @@ export default function ProductDetailScreen() {
                         </View>
                     )}
 
+                    {/* Quantity selector */}
+                    <View style={styles.quantitySection}>
+                        <Text style={styles.sectionTitle}>Quantity</Text>
+                        <View style={styles.quantityRow}>
+                            <TouchableOpacity
+                                style={[styles.qtyBtn, quantity <= 1 && styles.qtyBtnDisabled]}
+                                onPress={() => setQuantity(Math.max(1, quantity - 1))}
+                                disabled={quantity <= 1}
+                            >
+                                <Ionicons name="remove" size={18} color={quantity <= 1 ? '#ccc' : '#000'} />
+                            </TouchableOpacity>
+                            <Text style={styles.quantityValue}>{quantity}</Text>
+                            <TouchableOpacity
+                                style={styles.qtyBtn}
+                                onPress={() => setQuantity(quantity + 1)}
+                            >
+                                <Ionicons name="add" size={18} color="#000" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
                     {/* Description */}
                     {description ? (
                         <View style={styles.descSection}>
@@ -399,6 +499,77 @@ export default function ProductDetailScreen() {
                             <Ionicons name="cube-outline" size={12} color="#666" />
                             <Text style={styles.detailPillText}>Free Shipping</Text>
                         </View>
+                    </View>
+
+                    {/* Divider */}
+                    <View style={styles.divider} />
+
+                    {/* ══════ RATINGS & REVIEWS SECTION ══════ */}
+                    <View style={styles.reviewsSection}>
+                        <View style={styles.reviewsHeaderRow}>
+                            <View>
+                                <Text style={styles.sectionTitle}>Ratings & Reviews</Text>
+                                <View style={styles.ratingSummaryRow}>
+                                    <Text style={styles.ratingScoreText}>{averageRating}</Text>
+                                    <View style={styles.starsRow}>
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <Ionicons
+                                                key={star}
+                                                name={star <= Math.round(Number(averageRating)) ? 'star' : 'star-outline'}
+                                                size={16}
+                                                color="#E8A735"
+                                            />
+                                        ))}
+                                    </View>
+                                    <Text style={styles.ratingCountText}>({reviews.length} reviews)</Text>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={styles.addReviewBtn}
+                                onPress={() => setShowReviewModal(true)}
+                                activeOpacity={0.85}
+                            >
+                                <Ionicons name="create-outline" size={14} color="#fff" style={{ marginRight: 4 }} />
+                                <Text style={styles.addReviewBtnText}>Write Review</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Reviews List */}
+                        {reviews.length > 0 ? (
+                            <View style={styles.reviewsList}>
+                                {reviews.map((rev: any, index: number) => {
+                                    const ratingVal = getReviewRating(rev);
+                                    const authorName = rev.email || rev.author || 'Verified Buyer';
+                                    const commentText = rev.review || rev.comment || '';
+                                    const reviewDate = rev.created_at
+                                        ? new Date(rev.created_at).toLocaleDateString()
+                                        : (rev.date || 'Just now');
+
+                                    return (
+                                        <View key={rev.id || index} style={styles.reviewCard}>
+                                            <View style={styles.reviewCardHeader}>
+                                                <Text style={styles.reviewerName}>{authorName}</Text>
+                                                <Text style={styles.reviewDate}>{reviewDate}</Text>
+                                            </View>
+                                            <View style={styles.starsRowSmall}>
+                                                {[1, 2, 3, 4, 5].map((star) => (
+                                                    <Ionicons
+                                                        key={star}
+                                                        name={star <= ratingVal ? 'star' : 'star-outline'}
+                                                        size={13}
+                                                        color="#FFB800"
+                                                    />
+                                                ))}
+                                            </View>
+                                            <Text style={styles.reviewComment}>{commentText}</Text>
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        ) : (
+                            <Text style={styles.noReviewsText}>No reviews yet. Be the first to review!</Text>
+                        )}
                     </View>
 
                     {/* Divider */}
@@ -434,6 +605,93 @@ export default function ProductDetailScreen() {
                 </Animated.View>
             </Animated.ScrollView>
 
+            {/* ══════ WRITE REVIEW MODAL ══════ */}
+            <Modal
+                visible={showReviewModal}
+                animationType="slide"
+                transparent={true}
+                onRequestClose={() => setShowReviewModal(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContainer}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Write a Review</Text>
+                            <TouchableOpacity onPress={() => setShowReviewModal(false)} style={{ padding: 4 }}>
+                                <Ionicons name="close" size={24} color="#000" />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Sleek Star Rating Picker */}
+                        <Text style={styles.modalLabel}>Tap to Rate</Text>
+                        <View style={styles.starPickerCard}>
+                            <View style={styles.starPickerRow}>
+                                {[1, 2, 3, 4, 5].map((star) => {
+                                    const isSelected = star <= newRating;
+                                    return (
+                                        <TouchableOpacity
+                                            key={star}
+                                            onPress={() => setNewRating(star)}
+                                            activeOpacity={0.7}
+                                            style={styles.starTouchable}
+                                        >
+                                            <Ionicons
+                                                name={isSelected ? 'star' : 'star-outline'}
+                                                size={36}
+                                                color={isSelected ? '#FFB800' : '#d0d0d0'}
+                                            />
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                            <Text style={styles.ratingBadgeText}>
+                                {newRating === 5 ? '5/5 — Excellent! 🔥' :
+                                 newRating === 4 ? '4/5 — Very Good 😀' :
+                                 newRating === 3 ? '3/5 — Good 🙂' :
+                                 newRating === 2 ? '2/5 — Fair 😐' : '1/5 — Poor 🙁'}
+                            </Text>
+                        </View>
+
+                        {/* Name Input */}
+                        <Text style={styles.modalLabel}>Your Email or Name</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="e.g. alex@example.com"
+                            placeholderTextColor="#999"
+                            value={newReviewerName}
+                            onChangeText={setNewReviewerName}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                        />
+
+                        {/* Comment Input */}
+                        <Text style={styles.modalLabel}>Your Review</Text>
+                        <TextInput
+                            style={[styles.modalInput, styles.modalTextArea]}
+                            placeholder="Share your thoughts about this product..."
+                            placeholderTextColor="#999"
+                            value={newReviewComment}
+                            onChangeText={setNewReviewComment}
+                            multiline
+                            numberOfLines={4}
+                        />
+
+                        {/* Submit Button */}
+                        <TouchableOpacity
+                            style={[styles.submitReviewBtn, submittingReview && styles.submitReviewBtnDisabled]}
+                            onPress={handleAddReview}
+                            disabled={submittingReview}
+                            activeOpacity={0.85}
+                        >
+                            {submittingReview ? (
+                                <ActivityIndicator color="#fff" size="small" />
+                            ) : (
+                                <Text style={styles.submitReviewBtnText}>SUBMIT REVIEW</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
             {/* ══════ BOTTOM ACTION BAR ══════ */}
             <Animated.View style={[styles.bottomBar, {
                 transform: [{ translateY: bottomBarSlide }],
@@ -467,7 +725,7 @@ export default function ProductDetailScreen() {
                             </Text>
                             {!addedToCart && (
                                 <Text style={styles.addToCartPrice}>
-                                    ₦{Number(product.price).toLocaleString()}
+                                    ₦{(getProductPrice(product) * quantity).toLocaleString()}
                                 </Text>
                             )}
                         </TouchableOpacity>
@@ -524,8 +782,18 @@ const styles = StyleSheet.create({
 
     brandPill: {
         flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
-        backgroundColor: '#f5f5f5', paddingHorizontal: 14, paddingVertical: 8,
-        borderRadius: 20, gap: 6, marginBottom: SPACING.m,
+        backgroundColor: '#f5f5f5', paddingHorizontal: 12, paddingVertical: 6,
+        borderRadius: 20, gap: 8, marginBottom: SPACING.m,
+    },
+    brandPillAvatar: {
+        width: 22, height: 22, borderRadius: 11, backgroundColor: '#e8e8e8',
+    },
+    brandPillAvatarFallback: {
+        width: 22, height: 22, borderRadius: 11, backgroundColor: '#000',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    brandPillInitial: {
+        color: '#fff', fontSize: 11, fontWeight: '800',
     },
     brandPillText: { fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, textTransform: 'uppercase' },
 
@@ -559,6 +827,70 @@ const styles = StyleSheet.create({
         backgroundColor: '#f7f7f7', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
     },
     detailPillText: { fontSize: 11, fontWeight: '600', color: '#666', letterSpacing: 0.3 },
+
+    // ── Quantity Selector ──
+    quantitySection: { marginVertical: SPACING.s },
+    quantityRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+    qtyBtn: {
+        width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: '#e0e0e0',
+        justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa',
+    },
+    qtyBtnDisabled: { opacity: 0.4, borderColor: '#eee' },
+    quantityValue: { fontSize: 18, fontWeight: '800', color: '#000', minWidth: 24, textAlign: 'center' },
+
+    // ── Ratings & Reviews ──
+    reviewsSection: { marginVertical: SPACING.s },
+    reviewsHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.m },
+    ratingSummaryRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+    ratingScoreText: { fontSize: 20, fontWeight: '900', color: '#000' },
+    starsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    starsRowSmall: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 4 },
+    ratingCountText: { fontSize: 12, color: '#888', fontWeight: '500' },
+    addReviewBtn: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: '#000',
+        paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+    },
+    addReviewBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+    reviewsList: { gap: 12 },
+    reviewCard: {
+        backgroundColor: '#fafafa', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#f0f0f0',
+    },
+    reviewCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+    reviewerName: { fontSize: 13, fontWeight: '700', color: '#000' },
+    reviewDate: { fontSize: 11, color: '#aaa' },
+    reviewComment: { fontSize: 13, color: '#555', lineHeight: 18, marginTop: 4 },
+    noReviewsText: { fontSize: 13, color: '#999', fontStyle: 'italic', marginVertical: 8 },
+
+    // ── Review Modal ──
+    modalOverlay: {
+        flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end',
+    },
+    modalContainer: {
+        backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+        padding: SPACING.l, paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.m },
+    modalTitle: { fontSize: 18, fontWeight: '800', color: '#000' },
+    modalLabel: { fontSize: 13, fontWeight: '700', color: '#333', marginTop: 10, marginBottom: 6 },
+    starPickerCard: {
+        backgroundColor: '#fafafa', paddingVertical: 14, paddingHorizontal: 16,
+        borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: '#f0f0f0',
+        marginBottom: 4,
+    },
+    starPickerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
+    starTouchable: { padding: 4 },
+    ratingBadgeText: { fontSize: 13, fontWeight: '700', color: '#000', marginTop: 6, letterSpacing: 0.3 },
+    modalInput: {
+        backgroundColor: '#f9f9f9', borderWidth: 1, borderColor: '#e0e0e0',
+        borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, color: '#000',
+    },
+    modalTextArea: { height: 90, textAlignVertical: 'top' },
+    submitReviewBtn: {
+        backgroundColor: '#000', height: 50, borderRadius: 25,
+        justifyContent: 'center', alignItems: 'center', marginTop: SPACING.l,
+    },
+    submitReviewBtnDisabled: { opacity: 0.6 },
+    submitReviewBtnText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 1 },
 
     // ── Related products ──
     relatedSection: { marginTop: SPACING.s },

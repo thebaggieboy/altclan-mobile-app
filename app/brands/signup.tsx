@@ -2,12 +2,13 @@ import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { COLORS, FONT_SIZES, SPACING } from '../../constants/theme';
-import { brandsApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 export default function BrandSignupScreen() {
     const [formData, setFormData] = useState({ email: '', password1: '', password2: '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<any>(null);
+    const { signupAsBrand } = useAuth();
     const router = useRouter();
 
     const handleSignup = async () => {
@@ -20,18 +21,18 @@ export default function BrandSignupScreen() {
                 return;
             }
 
-            const response = await brandsApi.post('/auth/users/', {
-                email: formData.email,
-                password: formData.password1
+            await signupAsBrand({
+                email: formData.email.trim().toLowerCase(),
+                password: formData.password1,
             });
-
-            if (response.status >= 200 && response.status <= 209) {
-                // Success - redirect to login
-                router.push('/brands/login?success=true');
-            }
         } catch (err: any) {
             console.error('Brand signup failed', err);
-            setError(err.response?.data || { general: 'Signup failed' });
+            const data = err.response?.data;
+            if (typeof data === 'object' && data !== null) {
+                setError(data);
+            } else {
+                setError({ general: err.message || 'Signup failed' });
+            }
         } finally {
             setLoading(false);
         }

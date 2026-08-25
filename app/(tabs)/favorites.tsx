@@ -8,6 +8,7 @@ import {
     View,
 } from 'react-native';
 import ProductCard from '../../components/ProductCard';
+import { ProductCardSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { useFavorites } from '../../context/FavoritesContext';
 import { fetchProductById } from '../../services/products';
@@ -47,6 +48,21 @@ export default function FavoritesScreen() {
             </Text>
         </View>
     );
+
+    if (loading) {
+        return (
+            <SafeAreaView style={styles.container}>
+                <View style={styles.header}>
+                    <Text style={styles.title}>WISHLIST</Text>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: SPACING.m }}>
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <ProductCardSkeleton key={i} style={{ width: '48%' }} />
+                    ))}
+                </View>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={styles.container}>

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
 import { useCart } from '../../context/CartContext';
+import { getProductPrice } from '../../utils/price';
 
 export default function OrderSummaryScreen() {
     const router = useRouter();
@@ -87,7 +88,7 @@ export default function OrderSummaryScreen() {
                                     <Text style={styles.itemQty}>Qty: {item.quantity || 1}</Text>
                                 </View>
                                 <Text style={styles.itemPrice}>
-                                    ₦ {(Number(item.price) * (item.quantity || 1)).toLocaleString()}
+                                    ₦ {(getProductPrice(item) * (item.quantity || 1)).toLocaleString()}
                                 </Text>
                             </View>
                         );

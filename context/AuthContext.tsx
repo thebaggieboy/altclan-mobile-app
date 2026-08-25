@@ -15,9 +15,10 @@ interface AuthContextType {
     token: string | null;
     userType: 'brand' | 'customer' | null;
     loading: boolean;
-    login: (credentials: any) => Promise<void>;
-    signup: (userData: any) => Promise<void>;
-    loginAsBrand: (credentials: any) => Promise<void>;
+    isInitializing: boolean;
+    login: (credentials: any) => Promise<any>;
+    signup: (userData: any) => Promise<any>;
+    loginAsBrand: (credentials: any) => Promise<any>;
     signupAsBrand: (userData: any) => Promise<any>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
@@ -29,7 +30,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<any>(null);
     const [token, setToken] = useState<string | null>(null);
     const [userType, setUserType] = useState<'brand' | 'customer' | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [isInitializing, setIsInitializing] = useState(true);
     const router = useRouter();
 
     useEffect(() => {
@@ -48,7 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch (e) {
             console.error('Failed to load auth data', e);
         } finally {
-            setLoading(false);
+            setIsInitializing(false);
         }
     };
 
@@ -109,7 +111,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             await AsyncStorage.setItem('user_type', type);
 
             await notifyAuthSuccess(userData, 'login');
-            router.replace('/(tabs)/profile');
+
+            if (type === 'brand' && (userData?.id || userData?.brand_id)) {
+                router.replace(`/brands/${userData.id || userData.brand_id}`);
+            } else {
+                router.replace('/(tabs)/profile');
+            }
+            return userData;
         } catch (error) {
             throw error;
         } finally {
@@ -135,7 +143,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (userData) await AsyncStorage.setItem('brand_user', JSON.stringify(userData));
 
             await notifyAuthSuccess(userData, 'login');
-            router.replace('/(tabs)/profile');
+
+            if (userData?.id || userData?.brand_id) {
+                router.replace(`/brands/${userData.id || userData.brand_id}`);
+            } else {
+                router.replace('/(tabs)/profile');
+            }
+            return userData;
         } catch (error) {
             throw error;
         } finally {
@@ -147,8 +161,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const signup = async (userData: any) => {
         try {
             setLoading(true);
-            await signupUserService(userData);
+            const res = await signupUserService(userData);
             router.replace('/(auth)/login');
+            return res;
         } catch (error) {
             throw error;
         } finally {
@@ -160,7 +175,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const signupAsBrand = async (userData: any) => {
         try {
             setLoading(true);
-            const result = await signupBrandService(userData);
+            await signupBrandService(userData);
 
             // Auto-login the brand user after signup
             const loginData = await loginBrandService({
@@ -181,7 +196,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
             await notifyAuthSuccess(profile, 'signup');
 
-            // Return the profile so the brand-setup page can use user.id
+            if (profile?.id || profile?.brand_id) {
+                router.replace(`/brands/${profile.id || profile.brand_id}`);
+            } else {
+                router.replace('/(auth)/brand-setup');
+            }
             return profile;
         } catch (error) {
             throw error;
@@ -210,7 +229,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return (
         <AuthContext.Provider value={{
-            user, token, userType, loading,
+            user, token, userType, loading, isInitializing,
             login, signup, loginAsBrand, signupAsBrand, logout, refreshUser
         }}>
             {children}

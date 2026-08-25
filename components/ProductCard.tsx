@@ -2,13 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, SPACING } from '../constants/theme';
+import { getProductPrice } from '../utils/price';
 
 interface ProductCardProps {
     product: {
         id: number | string;
         name?: string;
         merchandise_name?: string;
-        price: number;
+        price?: number;
+        total_amount?: number;
         images?: string[] | any;
         brand_name?: string;
         brand?: string;
@@ -101,7 +103,7 @@ export default function ProductCard({
 
                 {/* Price & Add to Cart Row */}
                 <View style={styles.priceRow}>
-                    <Text style={styles.price}>₦ {Number(product.price).toLocaleString()}</Text>
+                    <Text style={styles.price}>₦ {getProductPrice(product).toLocaleString()}</Text>
                     {onAddToCart && (
                         <TouchableOpacity style={styles.addToCartButton} onPress={onAddToCart}>
                             <Text style={styles.addToCartText}>Add to cart</Text>

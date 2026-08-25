@@ -81,8 +81,6 @@ export default function BrandRegisterStep2() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF', // Light mode for this step per screenshot (actually step 2 in screenshot is dark mode, but step 3 is white? wait, actually step 2 in screenshot is Black bg. Let me re-check screenshot 2)
-        // Correction: Screenshot 2 shows "Brand Register 2" with Black background. My mistake. Adapting to Dark Mode.
         backgroundColor: '#000000',
     },
     content: {

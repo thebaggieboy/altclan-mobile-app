@@ -13,6 +13,7 @@ import {
     View,
 } from 'react-native';
 import ProductCard from '../../components/ProductCard';
+import { ProductCardSkeleton } from '../../components/SkeletonLoader';
 import { COLORS, SPACING } from '../../constants/theme';
 import { fetchProducts } from '../../services/products';
 
@@ -75,9 +76,16 @@ export default function ProductsScreen() {
 
     if (loading) {
         return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
-            </View>
+            <SafeAreaView style={styles.container}>
+                <View style={styles.header}>
+                    <Text style={styles.headerTitle}>PRODUCTS</Text>
+                </View>
+                <View style={styles.grid}>
+                    {Array.from({ length: 6 }).map((_, i) => (
+                        <ProductCardSkeleton key={i} style={{ width: '48%' }} />
+                    ))}
+                </View>
+            </SafeAreaView>
         );
     }
 
@@ -200,6 +208,13 @@ const styles = StyleSheet.create({
     },
     row: {
         justifyContent: 'space-between',
+    },
+    grid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        paddingHorizontal: SPACING.m,
+        paddingTop: SPACING.s,
     },
     itemContainer: {
         width: '48%',

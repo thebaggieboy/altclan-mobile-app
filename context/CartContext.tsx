@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
+import { getProductPrice } from '../utils/price';
+
 // Define Cart Item Interface
 export interface CartItem {
     id: string | number; // Product ID
@@ -8,6 +10,7 @@ export interface CartItem {
     // Add other relevant product fields if needed for display in cart
     name?: string;
     price?: number;
+    total_amount?: number;
     image?: string;
     size?: string | null;
     brand?: string;
@@ -88,7 +91,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         setItems([]);
     };
 
-    const cartTotal = items.reduce((total, item) => total + (item.price || 0) * item.quantity, 0);
+    const cartTotal = items.reduce((total, item) => total + getProductPrice(item) * item.quantity, 0);
 
     return (
         <CartContext.Provider value={{ items, addToCart, removeFromCart, updateQuantity, clearCart, cartTotal }}>

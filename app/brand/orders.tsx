@@ -72,7 +72,7 @@ export default function BrandOrdersScreen() {
                 }
             },
         }));
-        buttons.push({ text: 'Cancel', onPress: () => { } });
+        buttons.push({ text: 'Cancel', onPress: async () => { } });
         Alert.alert('Update Status', `Change order #${order.id} status:`, buttons);
     };
 

@@ -16,6 +16,8 @@ import {
 import { COLORS, SPACING } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { deleteProduct, fetchProducts } from '../../services/products';
+import { isBrandProductMatch } from '../../utils/brand';
+import { getProductPrice } from '../../utils/price';
 
 export default function BrandProductsScreen() {
     const router = useRouter();
@@ -31,10 +33,7 @@ export default function BrandProductsScreen() {
     const loadProducts = async () => {
         try {
             const all = await fetchProducts();
-            const brandName = user?.brand_name || user?.username || '';
-            const mine = (all || []).filter((p: any) =>
-                (p.brand_name || '').toLowerCase() === brandName.toLowerCase()
-            );
+            const mine = (all || []).filter((p: any) => isBrandProductMatch(p, user));
             setProducts(mine);
         } catch (e) {
             console.error('Failed to load products', e);
@@ -86,7 +85,7 @@ export default function BrandProductsScreen() {
                         {item.merchandise_name || 'Unnamed'}
                     </Text>
                     <Text style={styles.productType}>{item.merchandise_type || 'No category'}</Text>
-                    <Text style={styles.productPrice}>₦{(item.price || 0).toLocaleString()}</Text>
+                    <Text style={styles.productPrice}>₦{getProductPrice(item).toLocaleString()}</Text>
                     {item.labels && item.labels !== 'None' && (
                         <View style={styles.labelBadge}>
                             <Text style={styles.labelText}>{item.labels}</Text>
