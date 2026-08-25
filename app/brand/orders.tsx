@@ -15,6 +15,7 @@ import {
 import { COLORS, SPACING } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { fetchOrders, updateOrderStatus } from '../../services/orders';
+import { notifyOrderStatusUpdated } from '../../services/notifications';
 
 const STATUS_COLORS: Record<string, string> = {
     pending: '#F59E0B',
@@ -63,6 +64,7 @@ export default function BrandOrdersScreen() {
             onPress: async () => {
                 try {
                     await updateOrderStatus(order.id, { status: s });
+                    await notifyOrderStatusUpdated(order.id, s, user?.id);
                     setOrders(prev =>
                         prev.map(o => (o.id === order.id ? { ...o, status: s } : o))
                     );

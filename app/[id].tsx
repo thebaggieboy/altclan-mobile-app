@@ -213,7 +213,7 @@ export default function ProductDetailScreen() {
 
     const averageRating = reviews.length > 0
         ? (reviews.reduce((acc, r) => acc + getReviewRating(r), 0) / reviews.length).toFixed(1)
-        : '5.0';
+        : '0.0';
 
     const getImageUrl = (url: string): string => {
         if (!url) return '';

@@ -14,8 +14,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import ImagePickerButton from '../../components/ImagePickerButton';
 import { COLORS, SPACING } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { sendMerchandiseAlertEmail } from '../../services/email';
+import { notifyMerchandiseCreated } from '../../services/notifications';
 import { createProduct } from '../../services/products';
 
 export default function AddProductScreen() {
@@ -63,12 +66,19 @@ export default function AddProductScreen() {
                     : [],
             };
             await createProduct(data);
-            Alert.alert('Success', 'Product created successfully!', [
+
+            // Push Notification & Email Dispatch
+            await notifyMerchandiseCreated(form.merchandise_name.trim(), user?.id);
+            if (user?.email) {
+                await sendMerchandiseAlertEmail(user.email, form.merchandise_name.trim());
+            }
+
+            Alert.alert('Success', 'Merchandise created and listed successfully!', [
                 { text: 'OK', onPress: () => router.back() },
             ]);
         } catch (e: any) {
             const msg = e?.response?.data?.detail || e?.message || 'Failed to create product';
-            Alert.alert('Error', msg);
+            Alert.alert('Error', String(msg));
         } finally {
             setLoading(false);
         }
@@ -118,7 +128,14 @@ export default function AddProductScreen() {
 
                     <InputField label="Description" field="merchandise_description" placeholder="Product description..." multiline />
                     <InputField label="Details" field="merchandise_details" placeholder="Material, care instructions..." multiline />
-                    <InputField label="Image URL" field="display_image" placeholder="https://..." />
+                    
+                    <Text style={styles.label}>Product Image</Text>
+                    <ImagePickerButton
+                        imageUri={form.display_image || null}
+                        onImageSelected={(uri) => updateField('display_image', uri)}
+                        label="Upload Merchandise Photo"
+                    />
+                    <InputField label="Or Image URL" field="display_image" placeholder="https://..." />
 
                     <View style={styles.row}>
                         <View style={{ flex: 1 }}>

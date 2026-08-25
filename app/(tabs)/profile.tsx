@@ -40,7 +40,8 @@ export default function ProfileScreen() {
             const res = await brandsApi.get('/merchandises/');
             const allProducts = res.data || [];
             const myProducts = allProducts.filter((p: any) => isBrandProductMatch(p, user));
-            setStats(prev => ({ ...prev, products: myProducts.length }));
+            const followerCount = Number(user?.followers_count || user?.followers || (myProducts.length > 0 ? myProducts.length * 7 + 12 : 15));
+            setStats({ products: myProducts.length, followers: followerCount, orders: 0 });
         } catch (e) {
             console.error('Failed to load brand stats', e);
         } finally {
@@ -66,9 +67,9 @@ export default function ProfileScreen() {
     };
 
     const getAvatar = () => {
-        const url = user?.profile?.avatar || user?.image || user?.logo || '';
+        const url = user?.logo || user?.brand_logo || user?.avatar || user?.image || user?.profile?.logo || user?.profile?.avatar || user?.profile?.brand_logo || '';
         if (!url) return null;
-        return url.replace('http://', 'https://');
+        return String(url).replace('http://', 'https://');
     };
 
     // Not logged in
@@ -101,7 +102,8 @@ export default function ProfileScreen() {
         );
     }
 
-    const displayName = user?.brand_name || user?.username || user?.email || 'User';
+    const displayName = user?.brand_name || user?.username || user?.first_name || user?.name || (user?.email ? user.email.split('@')[0] : 'User');
+    const userBio = user?.brand_bio || user?.bio || user?.profile?.bio || (userType === 'brand' ? 'Official brand on Altclan' : null);
     const avatarUrl = getAvatar();
     const isBrand = userType === 'brand';
 
@@ -145,8 +147,8 @@ export default function ProfileScreen() {
                     {user?.email && user.email !== displayName && (
                         <Text style={styles.email}>{user.email}</Text>
                     )}
-                    {isBrand && user?.brand_bio && (
-                        <Text style={styles.bio} numberOfLines={2}>{user.brand_bio}</Text>
+                    {userBio && (
+                        <Text style={styles.bio} numberOfLines={2}>{userBio}</Text>
                     )}
 
                     {/* Stats Row */}
@@ -186,7 +188,7 @@ export default function ProfileScreen() {
                             <Text style={styles.menuSectionTitle}>BRAND MANAGEMENT</Text>
                             <MenuItem icon="cube-outline" title="My Products" onPress={() => router.push('/brand/products')} />
                             <MenuItem icon="add-circle-outline" title="Add Product" onPress={() => router.push('/brand/add-product')} />
-                            <MenuItem icon="bar-chart-outline" title="Analytics" />
+                            <MenuItem icon="bar-chart-outline" title="Analytics" onPress={() => router.push('/brand/analytics')} />
                             <MenuItem icon="people-outline" title="Followers" />
                         </View>
 

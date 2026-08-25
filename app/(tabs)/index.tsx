@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -41,6 +41,12 @@ export default function HomeScreen() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      getUnreadCount().then(count => setUnreadCount(count || 0)).catch(() => {});
+    }, [])
+  );
 
   const loadData = async () => {
     try {
@@ -176,7 +182,7 @@ export default function HomeScreen() {
             <Ionicons name="bag-outline" size={22} color={COLORS.text} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/notifications')} style={{ position: 'relative' }}>
-            <Ionicons name="notifications-outline" size={22} color={COLORS.text} />
+            <Ionicons name={unreadCount > 0 ? "notifications" : "notifications-outline"} size={22} color={unreadCount > 0 ? COLORS.primary || "#000" : COLORS.text} />
             {unreadCount > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
