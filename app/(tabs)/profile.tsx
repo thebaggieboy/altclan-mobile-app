@@ -308,8 +308,16 @@ export default function ProfileScreen() {
 
             <View style={styles.menuSection}>
               <Text style={styles.menuSectionTitle}>MY DETAILS</Text>
-              <MenuItem icon="location-outline" title="Address Book" />
-              <MenuItem icon="card-outline" title="Payment Methods" />
+              <MenuItem
+                icon="location-outline"
+                title="Address Book"
+                onPress={() => router.push("/profile/addresses")}
+              />
+              <MenuItem
+                icon="card-outline"
+                title="Payment Methods"
+                onPress={() => router.push("/profile/settings")}
+              />
             </View>
 
             <View style={styles.menuSection}>
@@ -325,10 +333,26 @@ export default function ProfileScreen() {
 
         <View style={styles.menuSection}>
           <Text style={styles.menuSectionTitle}>SETTINGS</Text>
-          <MenuItem icon="person-outline" title="Edit Profile" />
-          <MenuItem icon="notifications-outline" title="Notifications" />
-          <MenuItem icon="help-circle-outline" title="Help & Support" />
-          <MenuItem icon="information-circle-outline" title="About" />
+          <MenuItem
+            icon="person-outline"
+            title="Edit Profile"
+            onPress={() => router.push("/profile/settings")}
+          />
+          <MenuItem
+            icon="notifications-outline"
+            title="Notifications"
+            onPress={() => router.push("/notifications")}
+          />
+          <MenuItem
+            icon="help-circle-outline"
+            title="Help & Support"
+            onPress={() => router.push("/profile/settings")}
+          />
+          <MenuItem
+            icon="information-circle-outline"
+            title="About"
+            onPress={() => router.push("/profile/settings")}
+          />
         </View>
 
         {/* Logout */}
